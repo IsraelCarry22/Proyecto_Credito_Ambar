@@ -1,0 +1,319 @@
+﻿@page "/creditos/{Id:guid}"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Detalle Crédito — Crédito Ámbar</PageTitle>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_credito is null)
+{
+    <MudAlert Severity="Severity.Error">Crédito no encontrado.</MudAlert>
+}
+else
+{
+    <div class="d-flex align-center justify-space-between mb-4">
+        <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+            Crédito — @_credito.ClienteNombre
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   OnClick='() => Navigation.NavigateTo("/creditos")'>
+            Volver
+        </MudButton>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_mensajeExito))
+    {
+        <MudAlert Severity="Severity.Success" Class="mb-3">@_mensajeExito</MudAlert>
+    }
+    @if (!string.IsNullOrEmpty(_mensajeError))
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_mensajeError</MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Resumen del Crédito</MudText>
+                <MudDivider Class="mb-3" />
+                <MudText><b>Monto otorgado:</b> @_credito.MontoOtorgado.ToString("C")</MudText>
+                <MudText><b>Pago semanal:</b> @_credito.MontoSemanal.ToString("C")</MudText>
+                <MudText><b>Multa por $1,000:</b> @_credito.MultaPorCadaMil.ToString("C")</MudText>
+                <MudText><b>Hora límite:</b> @_credito.HoraLimitePago (viernes)</MudText>
+                <MudText><b>Inicio:</b> @_credito.FechaInicio</MudText>
+                <MudText><b>Fin estimado:</b> @_credito.FechaFinEstimada</MudText>
+                <MudText><b>Semana actual:</b> @_credito.SemanaActual / @(_credito.TotalSemanas + _credito.SemanasCastigo)</MudText>
+                @if (_credito.SemanasCastigo > 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
+                        @_credito.SemanasCastigo semana(s) de castigo aplicadas
+                    </MudAlert>
+                }
+                <MudText Class="mt-2">
+                    <b>Estado:</b>
+                    <MudChip T="string" Size="Size.Small" Color="@ColorEstado(_credito.Estado)">
+                        @_credito.Estado
+                    </MudChip>
+                </MudText>
+                @if (_credito.PuedeRenovar)
+                {
+                    <MudAlert Severity="Severity.Success" Dense="true" Class="mt-2">
+                        ✅ Cliente puede renovar
+                    </MudAlert>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Size="Size.Small"
+                               Class="mt-2"
+                               OnClick="RenovarAsync"
+                               Disabled="_procesando">
+                        Renovar crédito
+                    </MudButton>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Calendario de Pagos</MudText>
+                <MudDivider Class="mb-3" />
+                <MudTable Items="_credito.Pagos" Hover="true" Dense="true" Elevation="0">
+                    <HeaderContent>
+                        <MudTh>Semana</MudTh>
+                        <MudTh>Fecha límite</MudTh>
+                        <MudTh>Monto</MudTh>
+                        <MudTh>Multa</MudTh>
+                        <MudTh>Total</MudTh>
+                        <MudTh>Tipo</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh>Acción</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.NumeroSemana</MudTd>
+                        <MudTd>@context.FechaLimite</MudTd>
+                        <MudTd>@context.MontoBase.ToString("C")</MudTd>
+                        <MudTd>@context.MultaAplicada.ToString("C")</MudTd>
+                        <MudTd><b>@context.TotalAPagar.ToString("C")</b></MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="@(context.Tipo == "Castigo" ? Color.Error : Color.Default)">
+                                @context.Tipo
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small" Color="@ColorPago(context.Estado)">
+                                @context.Estado
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            @if (context.Estado == "Pendiente")
+                            {
+                                <MudButtonGroup Size="Size.Small" Variant="Variant.Outlined">
+                                    <MudButton Color="Color.Success"
+                                               OnClick="() => AbrirPago(context)">
+                                        Pagar
+                                    </MudButton>
+                                    <MudButton Color="Color.Error"
+                                               OnClick="() => MarcarFallidoAsync(context.Id)">
+                                        Fallido
+                                    </MudButton>
+                                </MudButtonGroup>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @if (_pagoSeleccionado is not null)
+    {
+        <MudPaper Elevation="4" Class="pa-4 rounded-lg mt-4">
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Registrar Pago — Semana @_pagoSeleccionado.NumeroSemana
+            </MudText>
+            <MudDivider Class="mb-3" />
+            <MudGrid>
+                <MudItem xs="12" md="3">
+                    <MudNumericField T="decimal" @bind-Value="_montoPago"
+                                     Label="Monto a pagar"
+                                     Variant="Variant.Outlined"
+                                     Format="F2" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudSelect T="string" @bind-Value="_metodoPago"
+                               Label="Método de pago"
+                               Variant="Variant.Outlined">
+                        <MudSelectItem Value="@("efectivo")">Efectivo</MudSelectItem>
+                        <MudSelectItem Value="@("transferencia")">Transferencia</MudSelectItem>
+                        <MudSelectItem Value="@("deposito")">Depósito</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_observaciones"
+                                  Label="Observaciones"
+                                  Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" md="2" Class="d-flex align-end gap-2">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               OnClick="ConfirmarPagoAsync"
+                               Disabled="_procesando">
+                        Confirmar
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               OnClick="() => _pagoSeleccionado = null">
+                        Cancelar
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool _cargando = true;
+    private bool _procesando = false;
+    private string _mensajeExito = string.Empty;
+    private string _mensajeError = string.Empty;
+    private string _metodoPago = "efectivo";
+    private string _observaciones = string.Empty;
+    private decimal _montoPago = 0;
+
+    private CreditoResponseDto? _credito = null;
+    private PagoProgramadoDto? _pagoSeleccionado = null;
+
+    protected override async Task OnInitializedAsync()
+        => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        var result = await Api.ObtenerCreditoAsync(Id);
+        _credito = result?.Data;
+        _cargando = false;
+    }
+
+    private void AbrirPago(PagoProgramadoDto pago)
+    {
+        _pagoSeleccionado = pago;
+        _montoPago = pago.TotalAPagar;
+        _mensajeExito = string.Empty;
+        _mensajeError = string.Empty;
+    }
+
+    private async Task ConfirmarPagoAsync()
+    {
+        if (_pagoSeleccionado is null) return;
+        _procesando = true;
+
+        try
+        {
+            var dto = new RegistrarPagoDto
+            {
+                PagoProgramadoId = _pagoSeleccionado.Id,
+                MontoPagado = _montoPago,
+                MetodoPago = _metodoPago,
+                Observaciones = _observaciones,
+                IdempotencyKey = Guid.NewGuid().ToString()
+            };
+
+            var result = await Api.RegistrarPagoAsync(dto);
+            if (result?.Success == true)
+            {
+                _mensajeExito = "Pago registrado correctamente.";
+                _pagoSeleccionado = null;
+                await CargarAsync();
+            }
+            else
+            {
+                _mensajeError = result?.Errors?.FirstOrDefault() ?? "Error al registrar pago.";
+            }
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private async Task MarcarFallidoAsync(Guid pagoProgramadoId)
+    {
+        _procesando = true;
+        try
+        {
+            var result = await Api.RegistrarPagoFallidoAsync(
+                new PagoFallidoDto { PagoProgramadoId = pagoProgramadoId });
+
+            if (result?.Success == true)
+            {
+                _mensajeExito = "Pago fallido registrado. Se agregó semana de castigo.";
+                await CargarAsync();
+            }
+            else
+            {
+                _mensajeError = result?.Errors?.FirstOrDefault() ?? "Error.";
+            }
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private async Task RenovarAsync()
+    {
+        _procesando = true;
+        try
+        {
+            var result = await Api.RenovarCreditoAsync(Id);
+            if (result?.Success == true)
+            {
+                _mensajeExito = "Crédito renovado correctamente.";
+                Navigation.NavigateTo($"/creditos/{result.Data!.Id}");
+            }
+            else
+            {
+                _mensajeError = result?.Errors?.FirstOrDefault() ?? "Error al renovar.";
+            }
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "AlCorriente" => Color.Success,
+        "EnCastigo" => Color.Error,
+        "ConAtraso" => Color.Warning,
+        "Liquidado" => Color.Default,
+        _ => Color.Info
+    };
+
+    private static Color ColorPago(string estado) => estado switch
+    {
+        "Pagado" => Color.Success,
+        "PagadoConMulta" => Color.Warning,
+        "Fallido" => Color.Error,
+        "Condonado" => Color.Default,
+        _ => Color.Info
+    };
+}

@@ -1,0 +1,446 @@
+﻿@page "/solicitudes/nueva"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Nueva Solicitud — Crédito Ámbar</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+        Nueva Solicitud de Crédito
+    </MudText>
+    <MudButton Variant="Variant.Outlined"
+               StartIcon="@Icons.Material.Filled.ArrowBack"
+               OnClick='() => Navigation.NavigateTo("/solicitudes")'>
+        Volver
+    </MudButton>
+</div>
+
+@if (!string.IsNullOrEmpty(_mensajeExito))
+{
+    <MudAlert Severity="Severity.Success" Class="mb-4">@_mensajeExito</MudAlert>
+}
+@if (!string.IsNullOrEmpty(_mensajeError))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_mensajeError</MudAlert>
+}
+
+<MudStepper @ref="_stepper">
+
+    <!-- PASO 1: Seleccionar cliente -->
+    <MudStep Title="Cliente">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudText Typo="Typo.body1" Class="mb-3">
+                Busca y selecciona el cliente para la solicitud.
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12" md="8">
+                    <MudTextField @bind-Value="_busquedaCliente"
+                                  Label="Buscar cliente por nombre, CURP o teléfono"
+                                  Variant="Variant.Outlined"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="4" Class="d-flex align-end">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Warning"
+                               FullWidth="true"
+                               OnClick="BuscarClientesAsync"
+                               Disabled="_buscando">
+                        @if (_buscando)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        Buscar
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+
+            @if (_clientes.Any())
+            {
+                <MudTable Items="_clientes" Hover="true" Class="mt-4" Elevation="2">
+                    <HeaderContent>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Teléfono</MudTh>
+                        <MudTh>Créditos</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh>Seleccionar</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.NombreCompleto</MudTd>
+                        <MudTd>@context.TelefonoCelular</MudTd>
+                        <MudTd>@context.TotalCreditos</MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="@(context.EsClienteCumplido ? Color.Success : Color.Default)">
+                                @(context.EsClienteCumplido ? "Cumplido" : "Regular")
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="@(_clienteSeleccionado?.Id == context.Id ? Color.Success : Color.Warning)"
+                                       Size="Size.Small"
+                                       OnClick="() => SeleccionarCliente(context)">
+                                @(_clienteSeleccionado?.Id == context.Id ? "✓ Seleccionado" : "Seleccionar")
+                            </MudButton>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+
+            @if (_clienteSeleccionado is not null)
+            {
+                <MudAlert Severity="Severity.Success" Class="mt-3">
+                    Cliente seleccionado: <b>@_clienteSeleccionado.NombreCompleto</b>
+                </MudAlert>
+            }
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 2: Garantía -->
+    <MudStep Title="Garantía">
+        <MudPaper Elevation="0" Class="pa-4">
+            @if (_clienteSeleccionado is null)
+            {
+                <MudAlert Severity="Severity.Warning">
+                    Primero selecciona un cliente.
+                </MudAlert>
+            }
+            else if (!_garantias.Any())
+            {
+                <MudAlert Severity="Severity.Info">
+                    Este cliente no tiene garantías registradas.
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="@($"/clientes/{_clienteSeleccionado.Id}")">
+                        Ir al perfil del cliente
+                    </MudButton>
+                </MudAlert>
+            }
+            else
+            {
+                <MudText Typo="Typo.body1" Class="mb-3">
+                    Selecciona la garantía para este crédito.
+                </MudText>
+                <MudTable Items="_garantias" Hover="true" Elevation="2">
+                    <HeaderContent>
+                        <MudTh>Descripción</MudTh>
+                        <MudTh>Tipo</MudTh>
+                        <MudTh>Valor estimado</MudTh>
+                        <MudTh>Estado</MudTh>
+                        <MudTh>Seleccionar</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Descripcion</MudTd>
+                        <MudTd>@context.Tipo</MudTd>
+                        <MudTd>@context.ValorEstimado.ToString("C")</MudTd>
+                        <MudTd>
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="@(context.Estado == "Libre" ? Color.Success : Color.Error)">
+                                @context.Estado
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudButton Variant="Variant.Filled"
+                                       Size="Size.Small"
+                                       Disabled="@(context.Estado != "Libre")"
+                                       Color="@(_garantiaSeleccionada?.Id == context.Id ? Color.Success : Color.Warning)"
+                                       OnClick="() => SeleccionarGarantia(context)">
+                                @(_garantiaSeleccionada?.Id == context.Id ? "✓ Seleccionada" : "Seleccionar")
+                            </MudButton>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 3: Aval -->
+    <MudStep Title="Aval">
+        <MudPaper Elevation="0" Class="pa-4">
+            @if (_clienteSeleccionado is null)
+            {
+                <MudAlert Severity="Severity.Warning">
+                    Primero selecciona un cliente.
+                </MudAlert>
+            }
+            else if (!_avales.Any())
+            {
+                <MudAlert Severity="Severity.Info">
+                    Este cliente no tiene avales registrados.
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Href="@($"/clientes/{_clienteSeleccionado.Id}")">
+                        Ir al perfil del cliente
+                    </MudButton>
+                </MudAlert>
+            }
+            else
+            {
+                <MudText Typo="Typo.body1" Class="mb-3">
+                    Selecciona el aval para este crédito.
+                </MudText>
+                <MudTable Items="_avales" Hover="true" Elevation="2">
+                    <HeaderContent>
+                        <MudTh>Nombre</MudTh>
+                        <MudTh>Teléfono</MudTh>
+                        <MudTh>Dirección</MudTh>
+                        <MudTh>Seleccionar</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.NombreCompleto</MudTd>
+                        <MudTd>@context.TelefonoCelular</MudTd>
+                        <MudTd>@context.Direccion</MudTd>
+                        <MudTd>
+                            <MudButton Variant="Variant.Filled"
+                                       Size="Size.Small"
+                                       Color="@(_avalSeleccionado?.Id == context.Id ? Color.Success : Color.Warning)"
+                                       OnClick="() => SeleccionarAval(context)">
+                                @(_avalSeleccionado?.Id == context.Id ? "✓ Seleccionado" : "Seleccionar")
+                            </MudButton>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 4: Monto y plazo -->
+    <MudStep Title="Monto y Plazo">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudNumericField T="decimal"
+                                     @bind-Value="_dto.MontoSolicitado"
+                                     Label="Monto solicitado *"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Format="F2"
+                                     Min="500"
+                                     Max="500000"
+                                     HelperText="Mínimo $500 — Máximo $500,000" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudNumericField T="int"
+                                     @bind-Value="_dto.PlazoSemanas"
+                                     Label="Plazo en semanas *"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Min="1"
+                                     Max="52"
+                                     HelperText="Entre 1 y 52 semanas" />
+                </MudItem>
+
+                @if (_dto.MontoSolicitado > 0 && _dto.PlazoSemanas > 0)
+                {
+                    <MudItem xs="12">
+                        <MudPaper Elevation="1" Class="pa-4 rounded-lg"
+                                  Style="background-color:#FEF3C7;">
+                            <MudText Typo="Typo.h6" Style="color:#92400E;">
+                                Resumen del crédito
+                            </MudText>
+                            <MudDivider Class="my-2" />
+                            <MudGrid>
+                                <MudItem xs="6" md="3">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        Monto solicitado
+                                    </MudText>
+                                    <MudText Typo="Typo.h6" Style="color:#D97706;">
+                                        @_dto.MontoSolicitado.ToString("C")
+                                    </MudText>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        Plazo
+                                    </MudText>
+                                    <MudText Typo="Typo.h6" Style="color:#D97706;">
+                                        @_dto.PlazoSemanas semanas
+                                    </MudText>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        Pago semanal estimado
+                                    </MudText>
+                                    <MudText Typo="Typo.h6" Style="color:#D97706;">
+                                        @((_dto.MontoSolicitado / _dto.PlazoSemanas).ToString("C"))
+                                    </MudText>
+                                </MudItem>
+                                <MudItem xs="6" md="3">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        Multa si paga tarde
+                                    </MudText>
+                                    <MudText Typo="Typo.h6" Style="color:#DC2626;">
+                                        @((Math.Floor(_dto.MontoSolicitado / 1000) * 50).ToString("C"))
+                                    </MudText>
+                                </MudItem>
+                            </MudGrid>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 5: Confirmar -->
+    <MudStep Title="Confirmar">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Resumen de la solicitud</MudText>
+            <MudDivider Class="mb-3" />
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudText><b>Cliente:</b> @(_clienteSeleccionado?.NombreCompleto ?? "—")</MudText>
+                    <MudText><b>Teléfono:</b> @(_clienteSeleccionado?.TelefonoCelular ?? "—")</MudText>
+                    <MudText><b>Garantía:</b> @(_garantiaSeleccionada?.Descripcion ?? "—")</MudText>
+                    <MudText><b>Valor garantía:</b> @(_garantiaSeleccionada?.ValorEstimado.ToString("C") ?? "—")</MudText>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudText><b>Aval:</b> @(_avalSeleccionado?.NombreCompleto ?? "—")</MudText>
+                    <MudText><b>Monto solicitado:</b> @_dto.MontoSolicitado.ToString("C")</MudText>
+                    <MudText><b>Plazo:</b> @_dto.PlazoSemanas semanas</MudText>
+                    <MudText>
+                        <b>Pago semanal estimado:</b>
+                        @(_dto.PlazoSemanas > 0
+                            ? (_dto.MontoSolicitado / _dto.PlazoSemanas).ToString("C")
+                            : "—")
+                    </MudText>
+                </MudItem>
+            </MudGrid>
+
+            <MudDivider Class="my-3" />
+
+            <MudAlert Severity="Severity.Info" Class="mb-3">
+                <b>Recuerda:</b> El pago es semanal cada viernes antes de las 5:30 AM.
+                Si paga después de ese horario se cobrará multa de
+                @((Math.Floor(_dto.MontoSolicitado / 1000) * 50).ToString("C")) por semana tardía.
+            </MudAlert>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Warning"
+                       Size="Size.Large"
+                       StartIcon="@Icons.Material.Filled.Send"
+                       OnClick="EnviarSolicitudAsync"
+                       Disabled="_enviando || !PuedeEnviar">
+                @if (_enviando)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Enviando...</span>
+                }
+                else
+                {
+                    <span>Enviar Solicitud</span>
+                }
+            </MudButton>
+
+            @if (!PuedeEnviar)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-2">
+                    Completa todos los pasos antes de enviar.
+                </MudAlert>
+            }
+        </MudPaper>
+    </MudStep>
+
+</MudStepper>
+
+@code {
+    private MudStepper? _stepper;
+    private bool _buscando = false;
+    private bool _enviando = false;
+    private string _mensajeExito = string.Empty;
+    private string _mensajeError = string.Empty;
+    private string _busquedaCliente = string.Empty;
+
+    private List<ClienteResponseDto> _clientes = [];
+    private List<GarantiaResponseDto> _garantias = [];
+    private List<AvalResponseDto> _avales = [];
+
+    private ClienteResponseDto? _clienteSeleccionado = null;
+    private GarantiaResponseDto? _garantiaSeleccionada = null;
+    private AvalResponseDto? _avalSeleccionado = null;
+
+    private CrearSolicitudDto _dto = new()
+    {
+        MontoSolicitado = 1000,
+        PlazoSemanas = 8
+    };
+
+    private bool PuedeEnviar =>
+        _clienteSeleccionado is not null &&
+        _garantiaSeleccionada is not null &&
+        _avalSeleccionado is not null &&
+        _dto.MontoSolicitado > 0 &&
+        _dto.PlazoSemanas > 0;
+
+    private async Task BuscarClientesAsync()
+    {
+        _buscando = true;
+        var result = await Api.ObtenerClientesAsync(busqueda: _busquedaCliente);
+        _clientes = result?.Data?.ToList() ?? [];
+        _buscando = false;
+    }
+
+    private async Task SeleccionarCliente(ClienteResponseDto cliente)
+    {
+        _clienteSeleccionado = cliente;
+        _garantiaSeleccionada = null;
+        _avalSeleccionado = null;
+        _dto.ClienteId = cliente.Id;
+
+        // Cargar garantías y avales del cliente
+        var detalle = await Api.ObtenerClienteAsync(cliente.Id);
+        if (detalle?.Data is not null)
+        {
+            _garantias = detalle.Data.Garantias?.ToList() ?? [];
+            _avales = detalle.Data.Avales?.ToList() ?? [];
+        }
+    }
+
+    private void SeleccionarGarantia(GarantiaResponseDto garantia)
+    {
+        _garantiaSeleccionada = garantia;
+        _dto.GarantiaId = garantia.Id;
+    }
+
+    private void SeleccionarAval(AvalResponseDto aval)
+    {
+        _avalSeleccionado = aval;
+        _dto.AvalId = aval.Id;
+    }
+
+    private async Task EnviarSolicitudAsync()
+    {
+        if (!PuedeEnviar) return;
+
+        _enviando = true;
+        _mensajeError = string.Empty;
+        _mensajeExito = string.Empty;
+
+        try
+        {
+            var result = await Api.CrearSolicitudAsync(_dto);
+
+            if (result?.Success == true && result.Data is not null)
+            {
+                _mensajeExito = "Solicitud enviada correctamente. Pendiente de revisión.";
+                await Task.Delay(1500);
+                Navigation.NavigateTo($"/solicitudes/{result.Data.Id}");
+            }
+            else
+            {
+                _mensajeError = result?.Errors?.FirstOrDefault()
+                    ?? "Error al enviar la solicitud.";
+            }
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+}

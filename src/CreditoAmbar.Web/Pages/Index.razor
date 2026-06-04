@@ -1,0 +1,147 @@
+﻿@page "/"
+@attribute [Authorize]
+@inject ApiService Api
+
+<PageTitle>Dashboard — Crédito Ámbar</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4" Style="color:#D97706;font-weight:600;">
+    Dashboard
+</MudText>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.overline" Color="Color.Secondary">Créditos Activos</MudText>
+                <MudText Typo="Typo.h4" Style="color:#D97706;font-weight:700;">
+                    @_totalCreditos
+                </MudText>
+                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Warning" />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.overline" Color="Color.Secondary">Cobros de Hoy</MudText>
+                <MudText Typo="Typo.h4" Style="color:#059669;font-weight:700;">
+                    @_cobrosHoy
+                </MudText>
+                <MudIcon Icon="@Icons.Material.Filled.Today" Color="Color.Success" />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.overline" Color="Color.Secondary">Total Clientes</MudText>
+                <MudText Typo="Typo.h4" Style="color:#2563EB;font-weight:700;">
+                    @_totalClientes
+                </MudText>
+                <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary" />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.overline" Color="Color.Secondary">Pueden Renovar</MudText>
+                <MudText Typo="Typo.h4" Style="color:#7C3AED;font-weight:700;">
+                    @_puedenRenovar
+                </MudText>
+                <MudIcon Icon="@Icons.Material.Filled.Autorenew" Color="Color.Tertiary" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.h6" Class="mt-6 mb-3">Cobros pendientes hoy</MudText>
+
+    @if (_pagosHoy.Any())
+    {
+        <MudTable Items="_pagosHoy" Hover="true" Striped="true" Elevation="2">
+            <HeaderContent>
+                <MudTh>Cliente</MudTh>
+                <MudTh>Semana</MudTh>
+                <MudTh>Fecha Límite</MudTh>
+                <MudTh>Monto</MudTh>
+                <MudTh>Tipo</MudTh>
+                <MudTh>Acciones</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Estado</MudTd>
+                <MudTd>Sem. @context.NumeroSemana</MudTd>
+                <MudTd>@context.FechaLimite</MudTd>
+                <MudTd>@context.TotalAPagar.ToString("C")</MudTd>
+                <MudTd>
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(context.Tipo == "Castigo" ? Color.Error : Color.Default)">
+                        @context.Tipo
+                    </MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Href="@($"/creditos/{context.CreditoId}")">
+                        Ver
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">No hay cobros pendientes para hoy.</MudAlert>
+    }
+}
+
+@code {
+    private bool _cargando = true;
+    private int _totalCreditos = 0;
+    private int _cobrosHoy = 0;
+    private int _totalClientes = 0;
+    private int _puedenRenovar = 0;
+    private List<PagoProgramadoDto> _pagosHoy = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var creditosTask = Api.ObtenerCreditosAsync(1, 1000);
+            var clientesTask = Api.ObtenerClientesAsync(1, 1000);
+
+            await Task.WhenAll(creditosTask, clientesTask);
+
+            var creditos = await creditosTask;
+            var clientes = await clientesTask;
+
+            if (creditos?.Data is not null)
+            {
+                _totalCreditos = creditos.TotalRegistros;
+                _puedenRenovar = creditos.Data.Count(c => c.PuedeRenovar);
+            }
+
+            if (clientes?.Data is not null)
+                _totalClientes = clientes.TotalRegistros;
+
+            // cobros-hoy por separado para no romper todo si falla
+            try
+            {
+                var cobros = await Api.ObtenerCobrosHoyAsync();
+                if (cobros?.Data is not null)
+                {
+                    _pagosHoy = cobros.Data.ToList();
+                    _cobrosHoy = _pagosHoy.Count;
+                }
+            }
+            catch { /* sin cobros hoy, no es crítico */ }
+        }
+        catch { /* dashboard vacío si falla */ }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

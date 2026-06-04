@@ -1,0 +1,197 @@
+﻿@page "/solicitudes/{Id:guid}"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Detalle Solicitud — Crédito Ámbar</PageTitle>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_solicitud is null)
+{
+    <MudAlert Severity="Severity.Error">Solicitud no encontrada.</MudAlert>
+}
+else
+{
+    <div class="d-flex align-center justify-space-between mb-4">
+        <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+            Solicitud — @_solicitud.ClienteNombre
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   OnClick='() => Navigation.NavigateTo("/solicitudes")'>
+            Volver
+        </MudButton>
+    </div>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Datos de la Solicitud</MudText>
+                <MudDivider Class="mb-3" />
+                <MudText><b>Cliente:</b> @_solicitud.ClienteNombre</MudText>
+                <MudText><b>Monto solicitado:</b> @_solicitud.MontoSolicitado.ToString("C")</MudText>
+                <MudText><b>Plazo:</b> @_solicitud.PlazoSemanas semanas</MudText>
+                <MudText><b>Fecha solicitud:</b> @_solicitud.FechaSolicitud.ToString("dd/MM/yyyy HH:mm")</MudText>
+                <MudText><b>Fecha resolución:</b> @(_solicitud.FechaResolucion?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")</MudText>
+                <MudText Class="mt-2">
+                    <b>Estado:</b>
+                    <MudChip T="string" Size="Size.Small" Color="@ColorEstado(_solicitud.Estado)">
+                        @_solicitud.Estado
+                    </MudChip>
+                </MudText>
+                @if (_solicitud.MontoAprobado.HasValue)
+                {
+                    <MudText><b>Monto aprobado:</b> @_solicitud.MontoAprobado.Value.ToString("C")</MudText>
+                }
+                @if (!string.IsNullOrEmpty(_solicitud.MotivoRechazo))
+                {
+                    <MudAlert Severity="Severity.Error" Class="mt-2">
+                        <b>Motivo rechazo:</b> @_solicitud.MotivoRechazo
+                    </MudAlert>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Garantía y Aval</MudText>
+                <MudDivider Class="mb-3" />
+                <MudText><b>Garantía:</b> @_solicitud.GarantiaDescripcion</MudText>
+                <MudText><b>Aval:</b> @_solicitud.AvalNombre</MudText>
+            </MudPaper>
+        </MudItem>
+
+        @if (_solicitud.Estado == "Pendiente" || _solicitud.Estado == "EnRevision")
+        {
+            <MudItem xs="12">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.h6" Class="mb-3">Resolver Solicitud</MudText>
+                    <MudDivider Class="mb-3" />
+
+                    @if (!string.IsNullOrEmpty(_mensajeExito))
+                    {
+                        <MudAlert Severity="Severity.Success" Class="mb-3">@_mensajeExito</MudAlert>
+                    }
+                    @if (!string.IsNullOrEmpty(_mensajeError))
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-3">@_mensajeError</MudAlert>
+                    }
+
+                    <MudGrid>
+                        <MudItem xs="12" md="4">
+                            <MudSelect T="string" @bind-Value="_decision"
+                                       Label="Decisión"
+                                       Variant="Variant.Outlined">
+                                <MudSelectItem Value="@("aprobar")">Aprobar</MudSelectItem>
+                                <MudSelectItem Value="@("aprobar_monto_menor")">Aprobar monto menor</MudSelectItem>
+                                <MudSelectItem Value="@("rechazar")">Rechazar</MudSelectItem>
+                            </MudSelect>
+                        </MudItem>
+
+                        @if (_decision == "aprobar_monto_menor")
+                        {
+                            <MudItem xs="12" md="4">
+                                <MudNumericField T="decimal" @bind-Value="_montoAprobado"
+                                                 Label="Monto aprobado"
+                                                 Variant="Variant.Outlined"
+                                                 Format="F2" />
+                            </MudItem>
+                        }
+
+                        @if (_decision == "rechazar")
+                        {
+                            <MudItem xs="12" md="8">
+                                <MudTextField @bind-Value="_motivoRechazo"
+                                              Label="Motivo de rechazo"
+                                              Variant="Variant.Outlined"
+                                              FullWidth="true" />
+                            </MudItem>
+                        }
+
+                        <MudItem xs="12">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Warning"
+                                       OnClick="ResolverAsync"
+                                       Disabled="_procesando">
+                                @if (_procesando)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                }
+                                Confirmar decisión
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool _cargando = true;
+    private bool _procesando = false;
+    private string _decision = "aprobar";
+    private decimal _montoAprobado = 0;
+    private string _motivoRechazo = string.Empty;
+    private string _mensajeExito = string.Empty;
+    private string _mensajeError = string.Empty;
+
+    private SolicitudResponseDto? _solicitud;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Api.ObtenerSolicitudAsync(Id);
+        _solicitud = result?.Data;
+        _cargando = false;
+    }
+
+    private async Task ResolverAsync()
+    {
+        _procesando = true;
+        _mensajeExito = string.Empty;
+        _mensajeError = string.Empty;
+
+        try
+        {
+            var dto = new ResolverSolicitudDto
+            {
+                Decision = _decision,
+                MontoAprobado = _decision == "aprobar_monto_menor" ? _montoAprobado : null,
+                MotivoRechazo = _decision == "rechazar" ? _motivoRechazo : null
+            };
+
+            var result = await Api.ResolverSolicitudAsync(Id, dto);
+            if (result?.Success == true)
+            {
+                _solicitud = result.Data;
+                _mensajeExito = "Solicitud resuelta correctamente.";
+            }
+            else
+            {
+                _mensajeError = result?.Errors?.FirstOrDefault() ?? "Error al resolver.";
+            }
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "Aprobada" => Color.Success,
+        "AprobadaMontoMenor" => Color.Warning,
+        "Rechazada" => Color.Error,
+        "EnRevision" => Color.Info,
+        _ => Color.Default
+    };
+}

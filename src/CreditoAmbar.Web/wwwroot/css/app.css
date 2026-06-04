@@ -1,0 +1,29 @@
+html, body {
+    font-family: 'Roboto', sans-serif;
+    background-color: #FAFAFA;
+}
+
+.mud-drawer {
+    background-color: #1C1917 !important;
+}
+
+.mud-nav-link {
+    color: #D6D3D1 !important;
+    border-radius: 8px;
+    margin: 2px 8px;
+}
+
+    .mud-nav-link:hover,
+    .mud-nav-link.active {
+        background-color: #D97706 !important;
+        color: #FFFFFF !important;
+    }
+
+    .mud-nav-link .mud-icon-root {
+        color: #D97706;
+    }
+
+    .mud-nav-link.active .mud-icon-root,
+    .mud-nav-link:hover .mud-icon-root {
+        color: #FFFFFF !important;
+    }

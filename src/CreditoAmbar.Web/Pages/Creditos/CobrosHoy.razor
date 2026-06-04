@@ -1,0 +1,71 @@
+﻿@page "/cobros-hoy"
+@attribute [Authorize]
+@inject ApiService Api
+
+<PageTitle>Cobros de Hoy — Crédito Ámbar</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4" Style="color:#D97706;font-weight:600;">
+    Cobros de Hoy — @DateTime.Today.ToString("dddd dd/MM/yyyy")
+</MudText>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_pagos.Any())
+{
+    <MudTable Items="_pagos" Hover="true" Striped="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Semana</MudTh>
+            <MudTh>Fecha Límite</MudTh>
+            <MudTh>Monto Base</MudTh>
+            <MudTh>Multa</MudTh>
+            <MudTh>Total a Pagar</MudTh>
+            <MudTh>Tipo</MudTh>
+            <MudTh>Estado</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>Sem. @context.NumeroSemana</MudTd>
+            <MudTd>@context.FechaLimite</MudTd>
+            <MudTd>@context.MontoBase.ToString("C")</MudTd>
+            <MudTd>@context.MultaAplicada.ToString("C")</MudTd>
+            <MudTd><strong>@context.TotalAPagar.ToString("C")</strong></MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small"
+                         Color="@(context.Tipo == "Castigo" ? Color.Error : Color.Default)">
+                    @context.Tipo
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning">
+                    @context.Estado
+                </MudChip>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+else
+{
+    <MudAlert Severity="Severity.Success" Icon="@Icons.Material.Filled.CheckCircle">
+        No hay cobros pendientes para hoy. ¡Todo al corriente!
+    </MudAlert>
+}
+
+@code {
+    private bool _cargando = true;
+    private List<PagoProgramadoDto> _pagos = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var result = await Api.ObtenerCobrosHoyAsync();
+            _pagos = result?.Data?.ToList() ?? [];
+        }
+        catch { }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

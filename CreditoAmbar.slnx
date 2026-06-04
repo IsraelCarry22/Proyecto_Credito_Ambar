@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CreditoAmbar.API/CreditoAmbar.API.csproj" />
+    <Project Path="src/CreditoAmbar.Application/CreditoAmbar.Application.csproj" />
+    <Project Path="src/CreditoAmbar.Domain/CreditoAmbar.Domain.csproj" />
+    <Project Path="src/CreditoAmbar.Infrastructure/CreditoAmbar.Infrastructure.csproj" />
+    <Project Path="src/CreditoAmbar.Web/CreditoAmbar.Web.csproj" />
+  </Folder>
+</Solution>

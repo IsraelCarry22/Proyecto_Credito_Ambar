@@ -1,0 +1,71 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Color="Color.Warning" Elevation="1">
+        <MudText Typo="Typo.h6" Class="ml-3">
+            🏦 Crédito Ámbar
+        </MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2" Class="mr-2">
+                    @context.User.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress")?.Value
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                               Color="Color.Inherit"
+                               OnClick="CerrarSesion" />
+            </Authorized>
+        </AuthorizeView>
+    </MudAppBar>
+
+    <AuthorizeView>
+        <Authorized>
+            <MudDrawer Open="true" Elevation="2" Variant="DrawerVariant.Persistent">
+                <MudNavMenu>
+                    <MudNavLink Href="/" Match="NavLinkMatch.All"
+                                Icon="@Icons.Material.Filled.Dashboard">
+                        Dashboard
+                    </MudNavLink>
+                    <MudNavLink Href="/clientes"
+                                Icon="@Icons.Material.Filled.People">
+                        Clientes
+                    </MudNavLink>
+                    <MudNavLink Href="/solicitudes"
+                                Icon="@Icons.Material.Filled.Assignment">
+                        Solicitudes
+                    </MudNavLink>
+                    <MudNavLink Href="/creditos"
+                                Icon="@Icons.Material.Filled.AccountBalance">
+                        Créditos
+                    </MudNavLink>
+                    <MudNavLink Href="/cobros-hoy"
+                                Icon="@Icons.Material.Filled.Today">
+                        Cobros de Hoy
+                    </MudNavLink>
+                </MudNavMenu>
+            </MudDrawer>
+        </Authorized>
+    </AuthorizeView>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    [Inject] CustomAuthStateProvider AuthProvider { get; set; } = null!;
+    [Inject] NavigationManager Navigation { get; set; } = null!;
+
+    private async Task CerrarSesion()
+    {
+        await AuthProvider.MarcarComoDesautenticado();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}

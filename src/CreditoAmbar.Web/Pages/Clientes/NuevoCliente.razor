@@ -1,0 +1,299 @@
+﻿@page "/clientes/nuevo"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Nuevo Cliente — Crédito Ámbar</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+        Nuevo Cliente
+    </MudText>
+    <MudButton Variant="Variant.Outlined"
+               StartIcon="@Icons.Material.Filled.ArrowBack"
+               OnClick='() => Navigation.NavigateTo("/clientes")'>
+        Volver
+    </MudButton>
+</div>
+
+@if (!string.IsNullOrEmpty(_mensajeExito))
+{
+    <MudAlert Severity="Severity.Success" Class="mb-4">@_mensajeExito</MudAlert>
+}
+@if (!string.IsNullOrEmpty(_mensajeError))
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@_mensajeError</MudAlert>
+}
+
+<MudStepper @ref="_stepper">
+
+    <!-- PASO 1: Datos personales -->
+    <MudStep Title="Datos Personales">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudGrid>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.Nombre"
+                                  Label="Nombre *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.ApellidoPaterno"
+                                  Label="Apellido Paterno *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.ApellidoMaterno"
+                                  Label="Apellido Materno"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.Curp"
+                                  Label="CURP"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  HelperText="18 caracteres" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.Rfc"
+                                  Label="RFC"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.FechaNacimiento"
+                                  Label="Fecha de Nacimiento"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Placeholder="1990-01-15"
+                                  HelperText="Formato: YYYY-MM-DD" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.TelefonoCelular"
+                                  Label="Teléfono Celular *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true"
+                                  HelperText="10 dígitos" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.TelefonoAdicional"
+                                  Label="Teléfono Adicional"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_dto.Email"
+                                  Label="Email"
+                                  Variant="Variant.Outlined"
+                                  InputType="InputType.Email"
+                                  FullWidth="true" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 2: Vivienda -->
+    <MudStep Title="Vivienda">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudGrid>
+                <MudItem xs="12" md="4">
+                    <MudSelect T="string" @bind-Value="_vivienda.Tipo"
+                               Label="Tipo de vivienda *"
+                               Variant="Variant.Outlined">
+                        <MudSelectItem Value="@("Propia")">Propia</MudSelectItem>
+                        <MudSelectItem Value="@("Rentada")">Rentada</MudSelectItem>
+                        <MudSelectItem Value="@("Familiar")">Familiar</MudSelectItem>
+                        <MudSelectItem Value="@("Otro")">Otro</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="5">
+                    <MudTextField @bind-Value="_vivienda.Calle"
+                                  Label="Calle *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudTextField @bind-Value="_vivienda.NumeroExterior"
+                                  Label="No. Ext"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="1">
+                    <MudTextField @bind-Value="_vivienda.NumeroInterior"
+                                  Label="No. Int"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_vivienda.Colonia"
+                                  Label="Colonia *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_vivienda.Municipio"
+                                  Label="Municipio *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_vivienda.Estado"
+                                  Label="Estado *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudTextField @bind-Value="_vivienda.CodigoPostal"
+                                  Label="Código Postal *"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true"
+                                  Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="9">
+                    <MudTextField @bind-Value="_vivienda.Referencia"
+                                  Label="Referencia (frente al parque, casa azul...)"
+                                  Variant="Variant.Outlined"
+                                  FullWidth="true" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudNumericField T="decimal?" @bind-Value="_vivienda.Latitud"
+                                     Label="Latitud (Google Maps)"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Format="F7"
+                                     HelperText="Ej: 26.9077" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudNumericField T="decimal?" @bind-Value="_vivienda.Longitud"
+                                     Label="Longitud (Google Maps)"
+                                     Variant="Variant.Outlined"
+                                     FullWidth="true"
+                                     Format="F7"
+                                     HelperText="Ej: -101.4226" />
+                </MudItem>
+                @if (_vivienda.Latitud.HasValue && _vivienda.Longitud.HasValue)
+                {
+                    <MudItem xs="12">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Map"
+                                   Href="@($"https://www.google.com/maps?q={_vivienda.Latitud},{_vivienda.Longitud}")"
+                                   Target="_blank">
+                            Verificar en Google Maps
+                        </MudButton>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudPaper>
+    </MudStep>
+
+    <!-- PASO 3: Confirmar y guardar -->
+    <MudStep Title="Confirmar">
+        <MudPaper Elevation="0" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Resumen del cliente a registrar</MudText>
+            <MudDivider Class="mb-3" />
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudText><b>Nombre completo:</b> @_dto.Nombre @_dto.ApellidoPaterno @_dto.ApellidoMaterno</MudText>
+                    <MudText><b>CURP:</b> @(_dto.Curp ?? "—")</MudText>
+                    <MudText><b>RFC:</b> @(_dto.Rfc ?? "—")</MudText>
+                    <MudText><b>Teléfono:</b> @_dto.TelefonoCelular</MudText>
+                    <MudText><b>Email:</b> @(_dto.Email ?? "—")</MudText>
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudText><b>Vivienda:</b> @_vivienda.Tipo</MudText>
+                    <MudText><b>Dirección:</b> @_vivienda.Calle @_vivienda.NumeroExterior, @_vivienda.Colonia</MudText>
+                    <MudText><b>Municipio:</b> @_vivienda.Municipio, @_vivienda.Estado</MudText>
+                    <MudText><b>CP:</b> @_vivienda.CodigoPostal</MudText>
+                    @if (_vivienda.Latitud.HasValue)
+                    {
+                        <MudText><b>Coordenadas:</b> @_vivienda.Latitud, @_vivienda.Longitud</MudText>
+                    }
+                </MudItem>
+            </MudGrid>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Warning"
+                       Size="Size.Large"
+                       Class="mt-4"
+                       StartIcon="@Icons.Material.Filled.Save"
+                       OnClick="GuardarAsync"
+                       Disabled="_guardando">
+                @if (_guardando)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Guardando...</span>
+                }
+                else
+                {
+                    <span>Guardar Cliente</span>
+                }
+            </MudButton>
+        </MudPaper>
+    </MudStep>
+
+</MudStepper>
+
+@code {
+    private MudStepper? _stepper;
+    private bool _guardando = false;
+    private string _mensajeExito = string.Empty;
+    private string _mensajeError = string.Empty;
+
+    private CrearClienteDto _dto = new();
+    private CrearViviendaDto _vivienda = new();
+
+    private async Task GuardarAsync()
+    {
+        _guardando = true;
+        _mensajeError = string.Empty;
+        _mensajeExito = string.Empty;
+
+        try
+        {
+            // 1. Crear cliente
+            var resultCliente = await Api.CrearClienteAsync(_dto);
+
+            if (resultCliente?.Success != true || resultCliente.Data is null)
+            {
+                _mensajeError = resultCliente?.Errors?.FirstOrDefault()
+                    ?? "Error al crear el cliente.";
+                return;
+            }
+
+            var clienteId = resultCliente.Data.Id;
+
+            // 2. Guardar vivienda
+            if (!string.IsNullOrWhiteSpace(_vivienda.Calle))
+            {
+                var resultVivienda = await Api.GuardarViviendaAsync(clienteId, _vivienda);
+                if (resultVivienda?.Success != true)
+                {
+                    _mensajeError = "Cliente creado pero error al guardar vivienda.";
+                    return;
+                }
+            }
+
+            _mensajeExito = "Cliente registrado correctamente.";
+            await Task.Delay(1500);
+            Navigation.NavigateTo($"/clientes/{clienteId}");
+        }
+        catch
+        {
+            _mensajeError = "No se pudo conectar con el servidor.";
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

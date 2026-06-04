@@ -1,0 +1,86 @@
+﻿@page "/solicitudes"
+@attribute [Authorize]
+@inject ApiService Api
+
+<PageTitle>Solicitudes — Crédito Ámbar</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+        Solicitudes de Crédito
+    </MudText>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Warning"
+               StartIcon="@Icons.Material.Filled.Add"
+               Href="/solicitudes/nueva">
+        Nueva Solicitud
+    </MudButton>
+</div>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_solicitudes.Any())
+{
+    <MudTable Items="_solicitudes" Hover="true" Striped="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Cliente</MudTh>
+            <MudTh>Monto Solicitado</MudTh>
+            <MudTh>Plazo</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Monto Aprobado</MudTh>
+            <MudTh>Fecha</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ClienteNombre</MudTd>
+            <MudTd>@context.MontoSolicitado.ToString("C")</MudTd>
+            <MudTd>@context.PlazoSemanas semanas</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">
+                    @context.Estado
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                @(context.MontoAprobado.HasValue
+                    ? context.MontoAprobado.Value.ToString("C")
+                    : "—")
+            </MudTd>
+            <MudTd>@context.FechaSolicitud.ToString("dd/MM/yyyy")</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Href="@($"/solicitudes/{context.Id}")" />
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+else
+{
+    <MudAlert Severity="Severity.Info">No hay solicitudes registradas.</MudAlert>
+}
+
+@code {
+    private bool _cargando = true;
+    private List<SolicitudResponseDto> _solicitudes = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result  = await Api.ObtenerSolicitudesAsync(1, 100);
+        _solicitudes = result?.Data?.ToList() ?? [];
+        _cargando   = false;
+    }
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "Aprobada"           => Color.Success,
+        "AprobadaMontoMenor" => Color.Warning,
+        "Rechazada"          => Color.Error,
+        "EnRevision"         => Color.Info,
+        _                    => Color.Default
+    };
+}

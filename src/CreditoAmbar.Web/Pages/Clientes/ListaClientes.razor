@@ -1,0 +1,99 @@
+﻿@page "/clientes"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Clientes — Crédito Ámbar</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">Clientes</MudText>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Warning"
+               StartIcon="@Icons.Material.Filled.PersonAdd"
+               Href="/clientes/nuevo">
+        Nuevo Cliente
+    </MudButton>
+</div>
+
+<MudPaper Elevation="2" Class="pa-4 mb-4 rounded-lg">
+    <MudTextField @bind-Value="_busqueda"
+                  Label="Buscar por nombre, CURP o teléfono"
+                  Variant="Variant.Outlined"
+                  Adornment="Adornment.End"
+                  AdornmentIcon="@Icons.Material.Filled.Search"
+                  OnKeyUp="BuscarAsync"
+                  FullWidth="true" />
+</MudPaper>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_clientes.Any())
+{
+    <MudTable Items="_clientes" Hover="true" Striped="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Nombre</MudTh>
+            <MudTh>Teléfono</MudTh>
+            <MudTh>CURP</MudTh>
+            <MudTh>Créditos</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>
+                <div class="d-flex align-center gap-2">
+                    <MudAvatar Color="Color.Warning" Size="Size.Small">
+                        @context.Nombre[0]
+                    </MudAvatar>
+                    @context.NombreCompleto
+                </div>
+            </MudTd>
+            <MudTd>@context.TelefonoCelular</MudTd>
+            <MudTd>@(context.Curp ?? "—")</MudTd>
+            <MudTd>@context.TotalCreditos</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small"
+                         Color="@(context.EsClienteCumplido ? Color.Success : Color.Default)">
+                    @(context.EsClienteCumplido ? "Cumplido" : "Regular")
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Href="@($"/clientes/{context.Id}")" />
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+else
+{
+    <MudAlert Severity="Severity.Info">No se encontraron clientes.</MudAlert>
+}
+
+@code {
+    private bool   _cargando  = true;
+    private string _busqueda  = string.Empty;
+    private List<ClienteResponseDto> _clientes = [];
+
+    protected override async Task OnInitializedAsync()
+        => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        var result = await Api.ObtenerClientesAsync(busqueda: _busqueda);
+        _clientes  = result?.Data?.ToList() ?? [];
+        _cargando  = false;
+    }
+
+    private async Task BuscarAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await CargarAsync();
+    }
+}

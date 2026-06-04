@@ -1,0 +1,89 @@
+﻿@page "/creditos"
+@attribute [Authorize]
+@inject ApiService Api
+
+<PageTitle>Créditos — Crédito Ámbar</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4" Style="color:#D97706;font-weight:600;">
+    Créditos Activos
+</MudText>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_creditos.Any())
+{
+    <MudTable Items="_creditos" Hover="true" Striped="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Cliente</MudTh>
+            <MudTh>Monto</MudTh>
+            <MudTh>Semana</MudTh>
+            <MudTh>Pago Semanal</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Renovar</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>
+                <div>
+                    <MudText Typo="Typo.body1">@context.ClienteNombre</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        @context.TelefonoCelular
+                    </MudText>
+                </div>
+            </MudTd>
+            <MudTd>@context.MontoOtorgado.ToString("C")</MudTd>
+            <MudTd>@context.SemanaActual / @context.TotalSemanas</MudTd>
+            <MudTd>@context.MontoSemanal.ToString("C")</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@ColorEstado(context.Estado)">
+                    @context.Estado
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                @if (context.PuedeRenovar)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success"
+                             Icon="@Icons.Material.Filled.CheckCircle">
+                        Disponible
+                    </MudChip>
+                }
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Href="@($"/creditos/{context.Id}")" />
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+else
+{
+    <MudAlert Severity="Severity.Info">No hay créditos activos.</MudAlert>
+}
+
+@code {
+    private bool _cargando = true;
+    private List<CreditoResumenDto> _creditos = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Api.ObtenerCreditosAsync(1, 100);
+        _creditos  = result?.Data?.ToList() ?? [];
+        _cargando  = false;
+    }
+
+    private static Color ColorEstado(string estado) => estado switch
+    {
+        "AlCorriente" => Color.Success,
+        "EnCastigo"   => Color.Error,
+        "ConAtraso"   => Color.Warning,
+        "Liquidado"   => Color.Default,
+        _             => Color.Info
+    };
+}

@@ -1,0 +1,114 @@
+﻿@page "/clientes/{Id:guid}"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Detalle Cliente — Crédito Ámbar</PageTitle>
+
+@if (_cargando)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Warning" />
+}
+else if (_cliente is null)
+{
+    <MudAlert Severity="Severity.Error">Cliente no encontrado.</MudAlert>
+}
+else
+{
+    <div class="d-flex align-center justify-space-between mb-4">
+        <MudText Typo="Typo.h5" Style="color:#D97706;font-weight:600;">
+            @_cliente.NombreCompleto
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   OnClick='() => Navigation.NavigateTo("/clientes")'>
+            Volver
+        </MudButton>
+    </div>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Datos Personales</MudText>
+                <MudDivider Class="mb-3" />
+                <MudText><b>Nombre:</b> @_cliente.NombreCompleto</MudText>
+                <MudText><b>CURP:</b> @(_cliente.Curp ?? "—")</MudText>
+                <MudText><b>RFC:</b> @(_cliente.Rfc ?? "—")</MudText>
+                <MudText><b>Fecha Nacimiento:</b> @(_cliente.FechaNacimiento ?? "—")</MudText>
+                <MudText><b>Teléfono:</b> @_cliente.TelefonoCelular</MudText>
+                <MudText><b>Teléfono adicional:</b> @(_cliente.TelefonoAdicional ?? "—")</MudText>
+                <MudText><b>Email:</b> @(_cliente.Email ?? "—")</MudText>
+                <MudText Class="mt-2">
+                    <b>Estado:</b>
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(_cliente.EsClienteCumplido ? Color.Success : Color.Default)">
+                        @(_cliente.EsClienteCumplido ? "Cliente Cumplido" : "Regular")
+                    </MudChip>
+                </MudText>
+                <MudText><b>Total créditos:</b> @_cliente.TotalCreditos</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3">Vivienda</MudText>
+                <MudDivider Class="mb-3" />
+                @if (_cliente.Vivienda is not null)
+                {
+                    <MudText><b>Tipo:</b> @_cliente.Vivienda.Tipo</MudText>
+                    <MudText><b>Dirección:</b> @_cliente.Vivienda.Calle @_cliente.Vivienda.NumeroExterior</MudText>
+                    <MudText><b>Colonia:</b> @_cliente.Vivienda.Colonia</MudText>
+                    <MudText><b>Municipio:</b> @_cliente.Vivienda.Municipio, @_cliente.Vivienda.Estado</MudText>
+                    <MudText><b>CP:</b> @_cliente.Vivienda.CodigoPostal</MudText>
+                    @if (_cliente.Vivienda.Latitud.HasValue && _cliente.Vivienda.Longitud.HasValue)
+                    {
+                        <MudText><b>Coordenadas:</b> @_cliente.Vivienda.Latitud, @_cliente.Vivienda.Longitud</MudText>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   Class="mt-2"
+                                   StartIcon="@Icons.Material.Filled.Map"
+                                   Href="@($"https://www.google.com/maps?q={_cliente.Vivienda.Latitud},{_cliente.Vivienda.Longitud}")"
+                                   Target="_blank">
+                            Ver en Google Maps
+                        </MudButton>
+                    }
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">
+                        Sin vivienda registrada.
+                    </MudAlert>
+                }
+            </MudPaper>
+        </MudItem>
+
+        @if (_cliente.FotoUrl is not null)
+        {
+            <MudItem xs="12" md="3">
+                <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                    <MudText Typo="Typo.h6" Class="mb-3">Foto del Cliente</MudText>
+                    <MudImage Src="@($"http://localhost:5162{_cliente.FotoUrl}")"
+                              Alt="Foto cliente"
+                              Width="200"
+                              ObjectFit="ObjectFit.Cover"
+                              Class="rounded-lg" />
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool _cargando = true;
+    private ClienteResponseDto? _cliente;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Api.ObtenerClienteAsync(Id);
+        _cliente = result?.Data;
+        _cargando = false;
+    }
+}
